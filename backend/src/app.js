@@ -13,10 +13,20 @@ const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 
-// Middleware must come before routes
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://service-desk-api.vercel.app",
+];
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
@@ -24,26 +34,3 @@ app.use(
 
 app.use(helmet());
 app.use(express.json());
-
-if (process.env.NODE_ENV !== "test") {
-  app.use(morgan("dev"));
-}
-
-app.get("/health", (req, res) => {
-  res.json({ status: "ok" });
-});
-
-// Routes come after middleware
-app.use("/api/auth", authRoutes);
-app.use("/api/tickets", ticketRoutes);
-app.use("/api/tickets/:ticketId/comments", commentRoutes);
-app.use("/api/dashboard", dashboardRoutes);
-app.use("/api/users", userRoutes);
-
-app.use((req, res) => {
-  res.status(404).json({ error: "Route not found" });
-});
-
-app.use(errorHandler);
-
-module.exports = app;
